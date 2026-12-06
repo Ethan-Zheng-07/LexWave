@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Local runtime config & logs (keep config.example.json tracked)
+config.json
+*.log
+*.tmp
+
+# Heavy binary models & local SQLite databases (rebuild via scripts)
+models/
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.csv
+data/*.tsv
+
+# Development scratch & software copyright submission outputs
+_dev/
+_copyright/
+*.srt
+*.wav
+*.mp4
