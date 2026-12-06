@@ -1,12 +1,13 @@
-听澜拾词 · LexWave v2.0
-model: large-v3-turbo-int8 (local)
+听澜拾词 · LexWave v2.0.0
+models: large-v3-turbo-int8 / small-int8 + aux_models (CED-tiny, CAM++)
 updated: 2026-12-06
 
 变更记录：
-- v0.1  基于 faster-whisper small 与 PySide6 的基础桌面悬浮字幕
-- v1.0  改用本地 large-v3-turbo，引入跨进程音频捕获、1s 默认设备热切换与断管退出清理；修复 VAD 帧尾补零断层与管道短读对齐问题
-- v1.1  新增离线模型再量化工具（quantize_model.py，FP16 -> int8_float16 体积砍半）与 CUDA -> CPU 自动降级
-- v2.0  算法与架构重构：
-        · 接入内置 Silero VAD v6 (ONNX) 与 LocalAgreement-2 流式前缀稳定引擎
-        · 新增 11 MiB 离线英汉词典与点词弹窗词卡、SQLite 字幕历史与生词本（考纲高亮默认关闭，按需开启）
-        · 新增系统托盘与模块化 ui/ 5 标签主控面板，补齐热键冲突检测提醒（面板默认键改 Ctrl+Alt+O）与真实人声评测脚本
+- v0.1    基于 faster-whisper small 与 PySide6 的基础桌面悬浮字幕
+- v1.0    改用本地 large-v3-turbo，引入跨进程音频捕获、1s 默认设备热切换与断管退出清理；修复 VAD 帧尾补零断层与管道短读对齐问题
+- v1.1    新增离线模型再量化工具（quantize_model.py，FP16 -> int8_float16 体积砍半）与 CUDA -> CPU 自动降级
+- v2.0.0  算法、场景理解与工程化重构：
+          · 流式稳定引擎：接入内置 Silero VAD v6 (ONNX) + LocalAgreement-2 词级前缀确认、句尾 DTW 零时长堆积幻觉切除（strip_tail_hallucinations）、停顿场景预设与可选 hotwords
+          · 场景与说话人（纯本地 CPU ONNX，位于 models/aux_models/）：新增 CED-tiny 音乐/强伴唱 (BGM) 识别拦截与 CAM++ 实时说话人分离（[S1]/[S2] 区分配色、右键屏蔽与缺失告警），配套 fetch_aux_models.py 一键拉取
+          · 精听与界面：新增 11 MiB 离线英汉词典与点词词卡、SQLite 字幕历史与生词本（考纲高亮默认关闭）、系统托盘、模块化 ui/ 5 标签面板、热键冲突提醒（面板默认键 Ctrl+Alt+O）及专属多尺寸应用图标（assets/lexwave.ico）
+          · 评测与分发：完善 bench_real.py（--record 实录自测 / --speed / --scene / --speakers）与 docs/BENCHMARKS.md 双层真 WER 报告；完成冻结态子进程隔离适配、launch.vbs 无黑框启动与 build_exe.py 免安装绿包构建
