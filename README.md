@@ -1,7 +1,13 @@
-# 听澜拾词 · LexWave v2.0
+<p align="center">
+  <img src="assets/lexwave.png" width="88" alt="LexWave Logo" />
+</p>
 
-> **Windows 纯本地离线实时英文字幕悬浮窗**
-> 跨进程 WASAPI 音频热切换 · Silero VAD v6 + LocalAgreement-2 · 音乐/强伴唱 `(BGM)` 识别 · 实时说话人分离 (本地 CAM++) · 离线点词查词 · 本地视频转 SRT
+<h1 align="center">听澜拾词 · LexWave v2.0</h1>
+
+<p align="center">
+  <strong>Windows 纯本地离线实时英文字幕悬浮窗</strong><br/>
+  跨进程 WASAPI 音频热切换 · Silero VAD v6 + LocalAgreement-2 · 音乐/强伴唱 <code>(BGM)</code> 识别 · 实时说话人分离 (本地 CAM++) · 离线点词查词 · 本地视频转 SRT
+</p>
 
 给 Windows 上任意正在播放的英文视频、网课、直播或会议叠加一层本地离线实时英文字幕——不修改原视频、不依赖平台字幕轨、零云端上传。遇到生词时，直接单击字幕里的英文单词即可弹出离线词卡查看释义与形态还原。
 
@@ -156,11 +162,16 @@ pip install -r requirements.txt
 ```
 
 ### 3. 准备语音模型（放进 `models/`）
-- 有独显推荐 `large-v3-turbo`，可用内置脚本离线量化砍半体积：
-  ```powershell
-  python quantize_model.py models\large-v3-turbo models\large-v3-turbo-int8
-  ```
-- 轻薄本 / 无独显推荐 `small` 或量化后的 `models\small-int8`（约 245 MB）。
+- **主识别模型（必选）**：
+  - 有独显推荐 `large-v3-turbo`，可用内置脚本离线量化砍半体积：
+    ```powershell
+    python quantize_model.py models\large-v3-turbo models\large-v3-turbo-int8
+    ```
+  - 轻薄本 / 无独显推荐 `small` 或量化后的 `models\small-int8`（约 245 MB）。
+- **场景与说话人辅助模型（可选，缺失时程序自动优雅降级，不影响字幕主功能）**：
+  - 将以下两枚轻量纯 ONNX 模型放入 `models\aux\`，即可启用纯本地 `(BGM)` 音乐/强伴唱拦截与实时说话人分离（合计 `34.1 MiB`，纯 CPU 推理、零显存占用）：
+    - `models\aux\campplus_voxceleb.onnx`（`28.2 MiB`）：[3D-Speaker CAM++ VoxCeleb ONNX](https://github.com/k2-fsa/sherpa-onnx/releases/download/speaker-recongition-models/3dspeaker_speech_campplus_sv_en_voxceleb_16k.onnx)
+    - `models\aux\ced_tiny.int8.onnx`（`5.85 MiB`）：从 [sherpa-onnx CED-tiny](https://github.com/k2-fsa/sherpa-onnx/releases/download/audio-tagging-models/sherpa-onnx-ced-tiny-audio-tagging-2024-04-19.tar.bz2) 解压 `model.int8.onnx` 并重命名为 `ced_tiny.int8.onnx`
 
 ### 4. 构建离线词库（可选，用于点词查词，约 11 MiB）
 ```powershell
@@ -170,7 +181,7 @@ python build_dict.py
 ### 5. 启动
 ```powershell
 copy config.example.json config.json
-python app.py                              # 系统声实时字幕
+python app.py                              # 系统声实时字幕（或直接双击 launch.vbs 无黑框启动）
 python app.py --mic                        # 麦克风模式
 python app.py --list                       # 列出音频设备
 python app.py --file "D:\videos\demo.mp4"  # 命令行生成 .en.srt
@@ -232,6 +243,7 @@ python app.py --file "D:\videos\demo.mp4"  # 命令行生成 .en.srt
 
 - 语音识别与推理：[OpenAI Whisper](https://github.com/openai/whisper)、[faster-whisper](https://github.com/SYSTRAN/faster-whisper)、[CTranslate2](https://github.com/OpenNMT/CTranslate2)
 - 神经网络 VAD：[Silero VAD](https://github.com/snakers4/silero-vad)
+- 声纹分离与音频事件 ONNX：[3D-Speaker (CAM++)](https://github.com/modelscope/3D-Speaker)、[CED Audio Tagging](https://github.com/RicherMans/CED)、[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)
 - 流式策略参考：[UFAL whisper_streaming](https://github.com/ufal/whisper_streaming) (Macháček et al., IJCNLP-AACL 2023)
 - 离线英汉词典数据：[ECDICT](https://github.com/skywind3000/ECDICT) (MIT License)
 
