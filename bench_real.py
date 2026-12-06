@@ -1,10 +1,13 @@
-"""真实人声评测脚本：使用任意本地真实英文音频/视频，或直接录制本机正在播放的声音，
-对比离线 beam=5 上限与流式引擎的 WER、流式额外损耗（ΔWER）、延迟与稳定性。
+"""真实人声与场景评测脚本：对比离线 beam=5 上限与流式引擎的 WER / ΔWER、延迟、
+以及纯本地 (BGM) 音乐/伴唱拦截与实时说话人分离（CAM++ Diarization）效果。
 
 用法：
   python bench_real.py path/to/speech.wav --fast --ref "reference transcript..."
-  python bench_real.py path/to/video.mp4 --fast --speed 1.5      # 1.5x 倍速快语速压测
-  python bench_real.py --record 30 --fast                      # 录制 30s 系统播放声音并立即评测
+  python bench_real.py path/to/video.mp4 --fast --speed 1.5       # 1.5x 倍速快语速压测
+  python bench_real.py --record 30 --fast                         # 录制 30s 系统播放声音并立即评测
+  python bench_real.py --self-test-scene                          # 零素材验证 (BGM) 与说话人模型就绪
+  python bench_real.py path/to/video.mp4 --scene                  # 输出 (BGM) 拦截与 S1/S2 说话人时间线
+  python bench_real.py --speakers spk1.wav spk2.wav spk3.wav      # 复现多人交替说话人分离准确率
 """
 import argparse
 import datetime
@@ -276,8 +279,149 @@ def run_mode_fast(audio, eng, vad_mode, streaming_mode, max_seg_s, end_sil_ms=38
     }
 
 
+def run_self_test_scene():
+    """零外部素材自检：验证 SileroVAD、CED-tiny (BGM) 分类抗误报与 CAM++ 声纹推理延迟。"""
+    from audio_scene import AudioSceneClassifier
+    from diarization import SpeakerEmbedder
+
+    clf = AudioSceneClassifier()
+    emb = SpeakerEmbedder()
+    print(f"[Aux Models] CED-tiny (BGM/Singing): {clf.available} | CAM++ (Diarization): {emb.available}")
+    if not clf.available or not emb.available:
+        print("提示：请先运行 `python fetch_aux_models.py` 下载辅助 ONNX 模型（~34 MiB）。")
+        return
+
+    sr = 16000
+    t = np.arange(4 * sr, dtype=np.float32) / sr
+    rng = np.random.default_rng(7)
+    chord_bgm = (
+        (0.30 * np.sin(2 * np.pi * 261.63 * t)
+         + 0.25 * np.sin(2 * np.pi * 329.63 * t)
+         + 0.20 * np.sin(2 * np.pi * 392.00 * t)
+         + 0.15 * np.sin(2 * np.pi * 523.25 * t))
+        * (0.6 + 0.4 * np.sin(2 * np.pi * 2.0 * t))
+    ).astype(np.float32)
+    white_noise = (0.05 * rng.standard_normal(4 * sr)).astype(np.float32)
+    hum_60hz = (0.05 * np.sin(2 * np.pi * 60.0 * t)).astype(np.float32)
+
+    print("\n[Scene Self-Test (4.0s synthetic signals)]")
+    for label, sig, expect_bgm in [
+        ("Harmonic Chord BGM", chord_bgm, True),
+        ("White Static Noise", white_noise, False),
+        ("60Hz AC Hum", hum_60hz, False),
+    ]:
+        vad = SileroVAD(threshold=0.45, min_speech_ms=160, end_silence_ms=380)
+        vad_hits = 0
+        for i in range(0, len(sig), 1600):
+            for ev in vad.feed(sig[i:i + 1600]):
+                if ev == "start":
+                    vad_hits += 1
+        t0 = time.perf_counter()
+        res = clf.classify(sig)
+        ms = (time.perf_counter() - t0) * 1000.0
+        ok = (res.is_bgm == expect_bgm) and (vad_hits == 0)
+        print(
+            f"  {'PASS' if ok else 'FAIL'} | {label:<20} | SileroVAD_triggers={vad_hits} | "
+            f"speech={res.speech_prob:.2f} music={res.music_prob:.2f} is_bgm={res.is_bgm} ({ms:.1f}ms)"
+        )
+
+    t0 = time.perf_counter()
+    v = emb.embed(chord_bgm)
+    ms = (time.perf_counter() - t0) * 1000.0
+    print(f"\n[CAM++ Embedder Latency] dim={len(v) if v is not None else 0}, 4.0s audio -> {ms:.1f}ms (CPU)")
+
+
+def run_scene_timeline(audio, label_name, end_sil_ms=380):
+    """输出任意音频的实时 (BGM) 识别、唱词拦截与 CAM++ 说话人 [S1]/[S2] 时间线。"""
+    from audio_scene import AudioSceneClassifier, StreamingBGMMonitor
+    from diarization import OnlineDiarizer
+
+    clf = AudioSceneClassifier()
+    mon = StreamingBGMMonitor(clf)
+    diar = OnlineDiarizer()
+    print(f"Scene & Diarization timeline: {label_name} ({len(audio)/16000:.2f}s) | CED={clf.available} CAM++={diar.available}")
+    if not clf.available and not diar.available:
+        print("提示：请先运行 `python fetch_aux_models.py` 下载辅助 ONNX 模型。")
+        return
+
+    vad = SileroVAD(threshold=0.45, min_speech_ms=160, end_silence_ms=end_sil_ms, max_segment_seconds=18)
+    padded = np.concatenate([audio, np.zeros(int(0.8 * 16000), dtype=np.float32)])
+    t_cur = 0.0
+    bgm_events = suppressed = speech_segs = 0
+    speakers = []
+    for i in range(0, len(padded), 1600):
+        c = padded[i:i + 1600]
+        t_cur += len(c) / 16000.0
+        if clf.available:
+            mon.push(c)
+        for ev in vad.feed(c):
+            if isinstance(ev, tuple) and ev[0] == "end":
+                seg = ev[1]
+                dur = len(seg) / 16000.0
+                is_bgm, sc = mon.check_segment(seg) if clf.available else (False, None)
+                if is_bgm:
+                    suppressed += 1
+                    bgm_events += 1
+                    print(f"  {t_cur:6.2f}s | (BGM)  [suppressed singing/music dur={dur:.2f}s, mu={sc.music_prob:.2f}, sp={sc.speech_prob:.2f}]")
+                else:
+                    mon.notify_speech()
+                    speech_segs += 1
+                    sp, sim = diar.identify(seg) if diar.available else ("", 0.0)
+                    if sp:
+                        speakers.append(sp)
+                    print(f"  {t_cur:6.2f}s | [{sp or '--':>2}]   speech dur={dur:.2f}s (sim={sim:.2f})")
+        if not vad.speech_active and clf.available:
+            flip = mon.poll_idle()
+            if flip is True:
+                bgm_events += 1
+                print(f"  {t_cur:6.2f}s | (BGM)  [idle music detected]")
+            elif flip is False:
+                print(f"  {t_cur:6.2f}s | (idle) [BGM ended]")
+    counts = {k: speakers.count(k) for k in sorted(set(speakers))}
+    print(f"\nSummary: speech_segs={speech_segs}, suppressed_as_BGM={suppressed}, bgm_events={bgm_events}, speakers={counts}")
+
+
+def run_multi_speaker_eval(paths):
+    """将多个不同说话人音频按 4.5s 交替拼接为访谈，评估实时流式说话人分离准确率。"""
+    from diarization import OnlineDiarizer
+
+    diar = OnlineDiarizer()
+    if not diar.available:
+        print("提示：请先运行 `python fetch_aux_models.py` 下载 CAM++ 声纹模型。")
+        return
+    clips = [(os.path.basename(p), load_audio_16k(p)) for p in paths]
+    turns = []
+    # 每个说话人切 3 段 4.5s 语音，交错排成 3*N 轮对话
+    turn_len = int(4.5 * 16000)
+    for round_idx in range(3):
+        order = range(len(clips)) if round_idx % 2 == 0 else reversed(range(len(clips)))
+        for idx in order:
+            name, audio = clips[idx]
+            start = round_idx * int(6.0 * 16000)
+            if start + turn_len <= len(audio):
+                turns.append((name, audio[start:start + turn_len]))
+            elif len(audio) >= int(2.0 * 16000):
+                turns.append((name, audio[:min(len(audio), turn_len)]))
+
+    mapping = {}
+    correct = 0
+    lat_ms = []
+    print(f"[Alternating Multi-Speaker Diarization Eval] {len(clips)} speakers, {len(turns)} turns:")
+    for true_name, seg in turns:
+        t0 = time.perf_counter()
+        pred, sim = diar.identify(seg)
+        lat_ms.append((time.perf_counter() - t0) * 1000.0)
+        if true_name not in mapping:
+            mapping[true_name] = pred
+        ok = (mapping[true_name] == pred)
+        correct += int(ok)
+        print(f"  True={true_name:<26} -> Pred={pred} (sim={sim:.2f}) {'OK' if ok else 'MISS'}")
+    acc = correct / max(1, len(turns)) * 100.0
+    print(f"\nTurn Accuracy = {correct}/{len(turns)} ({acc:.1f}%) | clusters={diar.speaker_count} | avg_infer={sum(lat_ms)/max(1,len(lat_ms)):.1f}ms")
+
+
 def main():
-    p = argparse.ArgumentParser(description="Benchmark streaming subtitle accuracy on real audio or live system playback")
+    p = argparse.ArgumentParser(description="Benchmark streaming subtitle accuracy, BGM detection, and speaker diarization")
     p.add_argument("audio", nargs="?", default="", help="path to real English audio/video file (omit when using --record)")
     p.add_argument("--record", type=float, default=0.0, help="capture N seconds of live system/mic audio first (e.g. 30)")
     p.add_argument("--record-kind", choices=("system", "mic"), default="system", help="audio source for --record")
@@ -289,10 +433,23 @@ def main():
     p.add_argument("--end-silence-ms", type=int, default=380, help="VAD end_silence_ms (default 380)")
     p.add_argument("--hotwords", default="", help="optional domain hotwords passed to Whisper (default empty)")
     p.add_argument("--fast", action="store_true", help="use deterministic virtual-clock simulation (faster)")
+    p.add_argument("--self-test-scene", action="store_true", help="zero-asset self-test for (BGM) & CAM++ diarization")
+    p.add_argument("--scene", action="store_true", help="run BGM + speaker diarization timeline only (fast, no Whisper)")
+    p.add_argument("--speakers", nargs="+", default=None, help="evaluate alternating multi-speaker accuracy across 2+ audio files")
     args = p.parse_args()
 
+    if args.self_test_scene:
+        run_self_test_scene()
+        return
+
+    if args.speakers:
+        if len(args.speakers) < 2:
+            p.error("--speakers 至少需要 2 个不同说话人的音频文件")
+        run_multi_speaker_eval(args.speakers)
+        return
+
     if not args.audio and args.record <= 0:
-        p.error("请提供音频/视频路径，或使用 --record <秒数> 录制本机正在播放的声音")
+        p.error("请提供音频/视频路径，或使用 --record <秒数> / --self-test-scene / --speakers")
 
     if args.record > 0:
         audio = record_live_audio(args.record, kind=args.record_kind)
@@ -309,6 +466,10 @@ def main():
 
     if args.add_bgm > 0:
         audio = mix_bgm(audio, args.add_bgm)
+
+    if args.scene:
+        run_scene_timeline(audio, label_name, end_sil_ms=args.end_silence_ms)
+        return
 
     ref_text = args.ref
     if args.ref_file and not ref_text:

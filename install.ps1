@@ -10,10 +10,17 @@ if (-not $py) {
 Write-Host "使用清华镜像安装 Python 依赖..."
 python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --disable-pip-version-check
 
+if (-not (Test-Path "models\aux\campplus_voxceleb.onnx") -or -not (Test-Path "models\aux\ced_tiny.int8.onnx")) {
+    Write-Host ""
+    Write-Host "如需启用纯本地 (BGM) 音乐/伴唱拦截与实时说话人分离 (~34 MiB)，请运行:" -ForegroundColor Yellow
+    Write-Host "  python fetch_aux_models.py" -ForegroundColor Cyan
+}
+
 if (-not (Test-Path "data\dict.db")) {
     Write-Host ""
-    Write-Host "如需启用离线点词查词与考纲高亮，请运行: python build_dict.py" -ForegroundColor Yellow
+    Write-Host "如需启用离线点词查词，请运行:" -ForegroundColor Yellow
+    Write-Host "  python build_dict.py" -ForegroundColor Cyan
 }
 
 Write-Host ""
-Write-Host "安装完成！启动方式：双击 start.bat 或运行 python app.py" -ForegroundColor Green
+Write-Host "安装完成！启动方式：双击 launch.vbs（无黑框）或 start.bat，或运行 python app.py" -ForegroundColor Green
