@@ -12,6 +12,8 @@ import time
 
 import numpy as np
 
+import config as cfgmod
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORKER = os.path.join(HERE, "audio_worker.py")
 
@@ -57,7 +59,7 @@ class AudioCapture(threading.Thread):
         self._proc = None
         self._stop_ev = threading.Event()
         self.error = None
-        self._errpath = os.path.join(HERE, "audio_worker.err.log")
+        self._errpath = os.path.join(cfgmod.APP_DIR, "audio_worker.err.log")
         self._errfile = None
 
     def stop(self):
@@ -75,10 +77,16 @@ class AudioCapture(threading.Thread):
 
     # ---------- 内部 ----------
     def _spawn(self):
-        cmd = [sys.executable, "-u", WORKER,
-               "--kind", self.kind, "--device", self.device_id,
-               "--sr", str(self.sr), "--block", str(self.block),
-               "--ppid", str(os.getpid())]
+        if getattr(sys, "frozen", False):
+            cmd = [sys.executable, "--audio-worker",
+                   "--kind", self.kind, "--device", self.device_id,
+                   "--sr", str(self.sr), "--block", str(self.block),
+                   "--ppid", str(os.getpid())]
+        else:
+            cmd = [sys.executable, "-u", WORKER,
+                   "--kind", self.kind, "--device", self.device_id,
+                   "--sr", str(self.sr), "--block", str(self.block),
+                   "--ppid", str(os.getpid())]
         creationflags = 0x08000000 if os.name == "nt" else 0  # CREATE_NO_WINDOW
         return subprocess.Popen(
             cmd, stdout=subprocess.PIPE, stderr=self._errfile,

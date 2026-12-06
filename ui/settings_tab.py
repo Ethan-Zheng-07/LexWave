@@ -183,15 +183,18 @@ class SettingsTab(QWidget):
     def refresh_audio_devices(self):
         """通过子进程枚举音频设备，避免在 Qt 主进程中 import soundcard 引发 COM 冲突。"""
         try:
-            code = (
-                "import json, sys; sys.path.insert(0, sys.argv[1]); "
-                "from audio import list_loopbacks, list_mics; "
-                "print(json.dumps({'loopbacks': list_loopbacks(), 'mics': list_mics()}, ensure_ascii=False))"
-            )
             flags = 0x08000000 if os.name == "nt" else 0
+            if getattr(sys, "frozen", False):
+                cmd = [sys.executable, "--scan-devices"]
+            else:
+                code = (
+                    "import json, sys; sys.path.insert(0, sys.argv[1]); "
+                    "from audio import list_loopbacks, list_mics; "
+                    "print(json.dumps({'loopbacks': list_loopbacks(), 'mics': list_mics()}, ensure_ascii=False))"
+                )
+                cmd = [sys.executable, "-c", code, cfgmod.APP_DIR]
             out = subprocess.check_output(
-                [sys.executable, "-c", code, cfgmod.APP_DIR],
-                text=True, encoding="utf-8", timeout=8, creationflags=flags,
+                cmd, text=True, encoding="utf-8", timeout=8, creationflags=flags,
             )
             data = json.loads(out.strip())
             cur_sys = self.cmb_sys_dev.currentData() or ""

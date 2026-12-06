@@ -14,7 +14,8 @@ import sqlite3
 import threading
 import time
 
-APP_DIR = os.path.dirname(os.path.abspath(__file__))
+from config import APP_DIR
+
 DATA_DIR = os.path.join(APP_DIR, "data")
 DEFAULT_DICT_PATH = os.path.join(DATA_DIR, "dict.db")
 DEFAULT_STUDY_PATH = os.path.join(DATA_DIR, "study.db")

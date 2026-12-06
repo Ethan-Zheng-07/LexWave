@@ -19,9 +19,13 @@ data/*.db-shm
 data/*.csv
 data/*.tsv
 
-# Development scratch & software copyright submission outputs
+# Development scratch, packaging outputs & software copyright submission outputs
 _dev/
 _copyright/
+build/
+dist/
+release/
+*.spec
 *.srt
 *.wav
 *.mp4

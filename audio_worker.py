@@ -104,7 +104,7 @@ def main():
                                 out.write(mono.tobytes())
                                 out.flush()
                             except (BrokenPipeError, OSError):
-                                return 0
+                                os._exit(0)
                     # 每 1 秒检查一次系统默认设备（耗时 <1ms），切蓝牙/外置设备或麦克风都能及时跟进
                     now = time.monotonic()
                     if follow and (now - last_check) >= 1.0:

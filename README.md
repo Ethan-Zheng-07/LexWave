@@ -16,18 +16,31 @@
 
 ---
 
-## 快速上手（3 步跑通）
+## 快速上手
 
-**环境要求**：Windows 10 / 11，Python 3.10–3.12（可选 NVIDIA 独显 CUDA 加速，无独显自动降级 CPU `int8`；「视频转 SRT」需 `ffmpeg` 在 PATH 中）。
+### 方式 A：下载免安装绿包（推荐，无需配置 Python）
 
-### 1. 安装依赖
+前往右侧 **[Releases](https://github.com/Ethan-Zheng-07/LexWave/releases)** 下载对应压缩包，解压后双击 **`LexWave.exe`** 即可使用（均已内置离线词库、`(BGM)` 音乐/伴唱拦截与本地 CAM++ 说话人分离）：
+
+| 版本 | 压缩包大小 | 内置语音模型 | 适用设备 |
+|---|---:|---|---|
+| **轻量版** `LexWave-v2.0-win64-lite.zip` | `~382 MiB` | `small-int8` | 轻薄本 / 无独显 CPU（有 N 卡自动走 CUDA） |
+| **全量版** `LexWave-v2.0-win64-full.zip` | `~1.13 GiB` | `large-v3-turbo-int8` + `small-int8` | NVIDIA 独显高精度主力（可随时热切轻量模型） |
+
+> 首次双击未签名个人 `.exe` 时，若 Windows Defender 弹出 SmartScreen 提示，点「更多信息 → 仍要运行」即可；「本地视频转 SRT」功能需系统 PATH 中安装 `ffmpeg`。
+
+### 方式 B：从源码运行 / 自行打包 `.exe`
+
+**环境要求**：Windows 10 / 11，Python 3.10–3.12（可选 NVIDIA 独显 CUDA 加速，无独显自动降级 CPU `int8`）。
+
+#### 1. 安装依赖
 ```powershell
 .\install.ps1
 # 或手动安装
 pip install -r requirements.txt
 ```
 
-### 2. 准备本地模型与词库
+#### 2. 准备本地模型与词库
 - **主语音模型（放进 `models/`）**：有独显推荐 `large-v3-turbo`，轻薄本/纯 CPU 推荐 `small`。可用内置脚本将本地 FP16 模型离线量化砍半体积（冷启动提速 ~3×）：
   ```powershell
   python quantize_model.py models\large-v3-turbo models\large-v3-turbo-int8
@@ -42,13 +55,14 @@ pip install -r requirements.txt
   ```
   > 注：若暂不运行后两步，程序也会自动优雅降级，不影响核心实时字幕功能。
 
-### 3. 启动
+#### 3. 启动或自行打包绿包
 ```powershell
 copy config.example.json config.json
 python app.py                              # 系统声实时字幕（或双击 launch.vbs 无黑框启动）
 python app.py --mic                        # 麦克风模式
 python app.py --list                       # 列出音频设备
 python app.py --file "D:\videos\demo.mp4"  # 命令行生成离线 beam=5 高精度 .en.srt
+python build_exe.py                        # 可选：使用 PyInstaller 生成 Lite / Full 绿包 zip
 ```
 
 ---
@@ -125,7 +139,7 @@ python bench_real.py --speakers a.wav b.wav c.wav # 复现多人交替说话人�
 | `Ctrl + Alt + + / -` / `Q` | 调字号 / 彻底退出（热键被占用时启动会主动提示） |
 
 **已知局限与边界**：
-- **仅支持 Windows 10/11**（WASAPI 环回与 Win32 API，需本地 Python 3.10–3.12 环境）。
+- **仅支持 Windows 10/11**（WASAPI 环回与 Win32 API；Releases 提供免 Python 绿色 `.exe`，源码运行需 Python 3.10–3.12）。
 - **同毫秒完全重叠说话 / 同室相近音色**：实时说话人分离为语段级声纹聚类，并非波形级源分离；同毫秒抢话仍会混句。
 - **有意不做双语整句翻译**：专注纯英文精听与点词查词。
 - **极端低信噪比 / 蓝牙 HFP / 独占全屏**：AM 短波等音频超出底层 Whisper 声学上限；蓝牙切 `--mic` 会进入 Hands-Free 通话档；独占全屏游戏需改无边框窗口化。
@@ -140,7 +154,7 @@ python bench_real.py --speakers a.wav b.wav c.wav # 复现多人交替说话人�
 | `audio.py` / `audio_worker.py` | 跨进程 WASAPI 捕获、`_read_exact` 完整帧读取与 1s 设备热切换 |
 | `vad.py` / `streaming.py` / `engine.py` | `SileroVAD` v6、`LocalAgreement-2`、句尾零时长幻觉切除与 Whisper 调度 |
 | `audio_scene.py` / `diarization.py` | 纯本地 CED-tiny `(BGM)` 识别与 CAM++ 实时说话人分离 |
-| `fetch_aux_models.py` / `quantize_model.py` | 一键下载辅助 ONNX 模型脚本与离线 `int8_float16` 再量化工具 |
+| `fetch_aux_models.py` / `quantize_model.py` / `build_exe.py` | 辅助 ONNX 模型一键拉取、离线 `int8_float16` 再量化与 PyInstaller 绿包构建 |
 | `vocab.py` / `build_dict.py` / `wordcard.py` | 离线 ECDICT 词库编译、生词本、历史存储与无边框离线词卡 |
 | `overlay.py` / `ui/` / `assets/` | 悬浮字幕窗、模块化主控中心与专属多分辨率应用图标 |
 | `filemode.py` / `hotkeys.py` / `bench_real.py` | 本地视频转 SRT、Win32 热键与全功能复现评测脚本 |

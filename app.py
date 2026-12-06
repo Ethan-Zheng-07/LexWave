@@ -11,6 +11,18 @@ import os
 import sys
 import threading
 
+# 冻结态 (.exe) 子进程分发：必须在 import PySide6 之前执行，严格隔离 Qt 与 Windows COM 线程模型
+if len(sys.argv) >= 2 and sys.argv[1] == "--audio-worker":
+    sys.argv = [sys.argv[0]] + sys.argv[2:]
+    import audio_worker
+    sys.exit(audio_worker.main() or 0)
+
+if len(sys.argv) >= 2 and sys.argv[1] == "--scan-devices":
+    import json
+    from audio import list_loopbacks, list_mics
+    print(json.dumps({"loopbacks": list_loopbacks(), "mics": list_mics()}, ensure_ascii=True), flush=True)
+    sys.exit(0)
+
 from PySide6.QtCore import QObject, Signal, Qt
 from PySide6.QtWidgets import QApplication, QFileDialog, QMenu, QMessageBox, QSystemTrayIcon
 
@@ -61,7 +73,7 @@ def _acquire_single_instance():
         import ctypes
         import hashlib
         key = hashlib.md5(
-            os.path.dirname(os.path.abspath(__file__)).lower().encode("utf-8")
+            os.path.abspath(cfgmod.APP_DIR).lower().encode("utf-8")
         ).hexdigest()[:10]
         kernel32 = ctypes.windll.kernel32
         handle = kernel32.CreateMutexW(None, False, f"Local\\EnglishSubs_{key}")
