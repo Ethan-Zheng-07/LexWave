@@ -22,10 +22,10 @@
 
 前往右侧 **[Releases](https://github.com/Ethan-Zheng-07/LexWave/releases)** 下载对应压缩包，解压后双击 **`LexWave.exe`** 即可使用（均已内置离线词库、`(BGM)` 音乐/伴唱拦截与本地 CAM++ 说话人分离）：
 
-| 版本 | 压缩包大小 | 内置语音模型 | 适用设备 |
-|---|---:|---|---|
-| **轻量版** `LexWave-v2.0-win64-lite.zip` | `~382 MiB` | `small-int8` | 轻薄本 / 无独显 CPU（有 N 卡自动走 CUDA） |
-| **全量版** `LexWave-v2.0-win64-full.zip` | `~1.13 GiB` | `large-v3-turbo-int8` + `small-int8` | NVIDIA 独显高精度主力（可随时热切轻量模型） |
+| 文件 | 大小 | 说明 |
+|---|---:|---|
+| **轻量开箱绿包** `LexWave-v2.0-win64-lite.zip` | `~382 MiB` | **必下**：解压双击 `LexWave.exe` 即用（内置 `small-int8`、离线词库、`(BGM)` & CAM++ 说话人分离，轻薄本 CPU 流畅 / 有 N 卡自动 CUDA） |
+| **高精度模型扩展包** `LexWave-v2.0-model-turbo-int8.zip.001` / `.002` / `.003` | `3 × ~260 MiB` | **N 卡高精度可选**：将 3 个分卷放在同一目录，用 Bandizip / WinRAR / 7-Zip 右键 `.001` 解压进 `models\` 文件夹，即可在程序内一键切换 `large-v3-turbo-int8` |
 
 > 首次双击未签名个人 `.exe` 时，若 Windows Defender 弹出 SmartScreen 提示，点「更多信息 → 仍要运行」即可；「本地视频转 SRT」功能需系统 PATH 中安装 `ffmpeg`。
 

@@ -1,14 +1,15 @@
 """Windows 免安装绿包打包脚本（PyInstaller --onedir）。
 
 产物输出到 release/（已被 .gitignore 忽略，不进入 Git 仓库，直接上传 GitHub Releases）：
-  1. release/LexWave-v2.0-win64-lite.zip  — 轻量版（内置 small-int8 + 离线词库 + BGM/说话人模型）
-  2. release/LexWave-v2.0-win64-full.zip  — 全量版（额外内置 large-v3-turbo-int8 高精度主力模型）
+  1. release/LexWave-v2.0-win64-lite.zip                  — 轻量开箱版（~382 MiB，含 small-int8 + 词库 + BGM/说话人模型）
+  2. release/LexWave-v2.0-model-turbo-int8.zip.001/.002/.003 — large-v3-turbo-int8 高精度模型扩展分卷（每卷 ~260 MiB）
 
 用法：
-  python build_exe.py                 # 编译 LexWave.exe 并打包 Lite + Full 两个 Release zip
-  python build_exe.py --exe-only      # 仅编译 dist/LexWave/LexWave.exe
-  python build_exe.py --edition lite  # 仅打轻量版
-  python build_exe.py --edition full  # 仅打全量版
+  python build_exe.py                     # 编译 LexWave.exe 并打包 Lite 绿包 + Turbo 模型分卷
+  python build_exe.py --exe-only          # 仅编译 dist/LexWave/LexWave.exe
+  python build_exe.py --edition lite      # 仅打轻量绿包
+  python build_exe.py --edition turbo     # 仅打 large-v3-turbo-int8 模型扩展分卷
+  python build_exe.py --edition full      # 可选：打单个完整包（~1.13 GiB）
 """
 import argparse
 import json
@@ -226,20 +227,61 @@ def package_edition(edition):
     return zip_path
 
 
+def package_turbo_addon(chunk_mb=260):
+    """将 models/large-v3-turbo-int8 单独打包并按标准分卷切为 .zip.001/.002/.003（每卷 <= 260 MiB）。"""
+    turbo_dir = os.path.join(ROOT, "models", "large-v3-turbo-int8")
+    if not os.path.isdir(turbo_dir):
+        raise FileNotFoundError(f"未找到模型目录: {turbo_dir}")
+    os.makedirs(RELEASE_DIR, exist_ok=True)
+    base_name = f"LexWave-{VERSION}-model-turbo-int8.zip"
+    tmp_zip = os.path.join(RELEASE_DIR, base_name + ".tmp")
+
+    print(f"==> Packaging {base_name} (split into ~{chunk_mb} MiB volumes)...")
+    with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
+        _add_dir_to_zip(zf, turbo_dir, "large-v3-turbo-int8")
+
+    # 清理旧分卷
+    for fn in os.listdir(RELEASE_DIR):
+        if fn.startswith(base_name + "."):
+            try:
+                os.remove(os.path.join(RELEASE_DIR, fn))
+            except OSError:
+                pass
+
+    chunk_bytes = int(chunk_mb * 1024 * 1024)
+    parts = []
+    with open(tmp_zip, "rb") as src:
+        idx = 1
+        while True:
+            data = src.read(chunk_bytes)
+            if not data:
+                break
+            part_path = os.path.join(RELEASE_DIR, f"{base_name}.{idx:03d}")
+            with open(part_path, "wb") as out:
+                out.write(data)
+            parts.append(part_path)
+            print(f"    Saved {os.path.basename(part_path)} ({len(data) / 1048576:.1f} MiB)")
+            idx += 1
+    os.remove(tmp_zip)
+    return parts
+
+
 def main():
-    p = argparse.ArgumentParser(description="Build LexWave.exe and package Lite / Full Windows release zips")
+    p = argparse.ArgumentParser(description="Build LexWave.exe and package Windows release archives")
     p.add_argument("--exe-only", action="store_true", help="only run PyInstaller to build dist/LexWave/")
     p.add_argument("--zip-only", action="store_true", help="skip PyInstaller and zip existing dist/LexWave/")
-    p.add_argument("--edition", choices=("all", "lite", "full"), default="all", help="which release zip(s) to build")
+    p.add_argument("--edition", choices=("all", "lite", "turbo", "full"), default="all", help="which release asset(s) to build")
     args = p.parse_args()
 
-    if not args.zip_only:
+    if not args.zip_only and args.edition != "turbo":
         build_exe()
     if args.exe_only:
         return
     if args.edition in ("all", "lite"):
         package_edition("lite")
-    if args.edition in ("all", "full"):
+    if args.edition in ("all", "turbo"):
+        package_turbo_addon(chunk_mb=260)
+    if args.edition == "full":
         package_edition("full")
 
 
