@@ -10,7 +10,7 @@ if (-not $py) {
 Write-Host "使用清华镜像安装 Python 依赖..."
 python -m pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple --disable-pip-version-check
 
-if (-not (Test-Path "models\aux\campplus_voxceleb.onnx") -or -not (Test-Path "models\aux\ced_tiny.int8.onnx")) {
+if (-not (Test-Path "models\aux_models\campplus_voxceleb.onnx") -or -not (Test-Path "models\aux_models\ced_tiny.int8.onnx")) {
     Write-Host ""
     Write-Host "如需启用纯本地 (BGM) 音乐/伴唱拦截与实时说话人分离 (~34 MiB)，请运行:" -ForegroundColor Yellow
     Write-Host "  python fetch_aux_models.py" -ForegroundColor Cyan

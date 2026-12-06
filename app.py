@@ -181,6 +181,18 @@ def main():
         elif msg.get("type") == "state" and msg.get("state") == "ready" and not state["started"]:
             state["started"] = True
             start_capture()
+            missing_aux = []
+            if msg.get("bgm_ready") is False and cfg.get("bgm_detection", True):
+                missing_aux.append("BGM 音乐/伴唱")
+            if msg.get("diar_ready") is False and cfg.get("diarization", True):
+                missing_aux.append("说话人分离")
+            if missing_aux and tray is not None:
+                tray.showMessage(
+                    "听澜拾词 · 辅助模型未安装",
+                    f"{'、'.join(missing_aux)}模型未找到（models\\aux_models\\），对应功能暂不可用。",
+                    QSystemTrayIcon.MessageIcon.Warning,
+                    5000,
+                )
         panel.on_message(msg)
 
     bridge.message.connect(handle_message, Qt.QueuedConnection)

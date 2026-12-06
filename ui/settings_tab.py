@@ -168,6 +168,7 @@ class SettingsTab(QWidget):
         self.ed_hotwords.setText(str(cfg.get("hotwords", "") or ""))
         self.chk_bgm.setChecked(bool(cfg.get("bgm_detection", True)))
         self.chk_diar.setChecked(bool(cfg.get("diarization", True)))
+        self.refresh_aux_status()
         self.spn_diar_thr.setValue(float(cfg.get("diarization_threshold", 0.46)))
         self.spn_font_size.setValue(int(cfg.get("font_size", 30)))
         self.spn_opacity.setValue(float(cfg.get("opacity", 0.55)))
@@ -179,6 +180,21 @@ class SettingsTab(QWidget):
             if val and cmb.findData(val) < 0:
                 cmb.addItem(val, val)
             select_combo_data(cmb, val)
+
+    def refresh_aux_status(self, bgm_ready=None, diar_ready=None):
+        """在设置页复选框上明确标注辅助 ONNX 模型是否已安装，杜绝静默失效。"""
+        if bgm_ready is None:
+            bgm_ready = os.path.isfile(os.path.join(cfgmod.APP_DIR, "models", "aux_models", "ced_tiny.int8.onnx"))
+        if diar_ready is None:
+            diar_ready = os.path.isfile(os.path.join(cfgmod.APP_DIR, "models", "aux_models", "campplus_voxceleb.onnx"))
+        self.chk_bgm.setText(
+            "开启纯音乐 / 强人声伴唱识别，自动显示 (BGM) 并拦截歌词幻觉"
+            + ("" if bgm_ready else "  [⚠ 未安装模型]")
+        )
+        self.chk_diar.setText(
+            "开启实时说话人分离 (本地 CAM++，多人时自动标 [S1] / [S2] 区分颜色)"
+            + ("" if diar_ready else "  [⚠ 未安装模型]")
+        )
 
     def refresh_audio_devices(self):
         """通过子进程枚举音频设备，避免在 Qt 主进程中 import soundcard 引发 COM 冲突。"""

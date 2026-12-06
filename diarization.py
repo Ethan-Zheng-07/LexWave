@@ -41,7 +41,11 @@ class SpeakerEmbedder:
 
     def __init__(self, model_path=None, num_threads=4):
         if model_path is None:
-            model_path = os.path.join(cfgmod.APP_DIR, "models", "aux", "campplus_voxceleb.onnx")
+            model_path = os.path.join(cfgmod.APP_DIR, "models", "aux_models", "campplus_voxceleb.onnx")
+            if not os.path.isfile(model_path):
+                alt = os.path.join(cfgmod.APP_DIR, "models", "_aux", "campplus_voxceleb.onnx")
+                if os.path.isfile(alt):
+                    model_path = alt
         self.model_path = model_path
         self._sess = None
         self.available = False

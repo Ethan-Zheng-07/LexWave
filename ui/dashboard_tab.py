@@ -43,6 +43,16 @@ class DashboardTab(QWidget):
         self.lbl_hk_warn.hide()
         lay.addWidget(self.lbl_hk_warn)
 
+        # 辅助模型（BGM / 说话人分离）缺失告警条（绝不静默失效）
+        self.lbl_aux_warn = QLabel("")
+        self.lbl_aux_warn.setWordWrap(True)
+        self.lbl_aux_warn.setStyleSheet(
+            "background:#332614; color:#ffd479; border:1px solid #6b4e20;"
+            " border-radius:7px; padding:7px 12px; font-size:12px;"
+        )
+        self.lbl_aux_warn.hide()
+        lay.addWidget(self.lbl_aux_warn)
+
         cards = QGridLayout()
         cards.setSpacing(10)
         self.card_model = MetricCard("推理模型与设备", "加载中…", "等待就绪")
@@ -144,7 +154,24 @@ class DashboardTab(QWidget):
                 self.card_model.set_data(f"{dev} · {ctype}", f"{mname}（加载 {load_s}s）", accent=accent)
                 vad_lbl = "Silero VAD v6" if vad == "silero" else "EnergyVAD"
                 st_lbl = "LocalAgreement-2" if stream == "local_agreement" else "Legacy"
-                self.card_algo.set_data(vad_lbl, f"流式策略：{st_lbl}", accent="#7fb2ff")
+                bgm_ready = msg.get("bgm_ready")
+                diar_ready = msg.get("diar_ready")
+                missing = []
+                if bgm_ready is False and self.cfg.get("bgm_detection", True):
+                    missing.append("BGM 音乐/伴唱模型 (ced_tiny.int8.onnx)")
+                if diar_ready is False and self.cfg.get("diarization", True):
+                    missing.append("说话人分离模型 (campplus_voxceleb.onnx)")
+                if missing:
+                    self.card_algo.set_data(vad_lbl, f"{st_lbl} · 辅助模型未安装", accent="#ffd479")
+                    self.lbl_aux_warn.setText(
+                        f"BGM / 说话人模型未安装：未找到 {'、'.join(missing)}（位于 models\\aux_models\\）。"
+                        "对应功能暂不生效；源码用户请运行 python fetch_aux_models.py，绿包用户请确认完整解压。"
+                    )
+                    self.lbl_aux_warn.show()
+                else:
+                    aux_note = " · BGM/说话人就绪" if (bgm_ready and diar_ready) else ""
+                    self.card_algo.set_data(vad_lbl, f"流式策略：{st_lbl}{aux_note}", accent="#7fb2ff")
+                    self.lbl_aux_warn.hide()
                 self.lbl_live_preview.setText("listening…")
             elif st == "error":
                 self.card_model.set_data("异常", str(msg.get("error", ""))[:80], accent="#ff7a85")

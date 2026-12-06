@@ -12,7 +12,7 @@ import numpy as np
 
 import config as cfgmod
 
-# AudioSet 527 类关键索引（对应 models/aux/audioset_labels.csv）
+# AudioSet 527 类关键索引（对应 models/aux_models/audioset_labels.csv）
 _SPEECH_IDS = (0, 1, 2, 4, 5)                   # Speech, Male/Female speech, Conversation, Narration
 _SINGING_IDS = (27, 28, 32, 33, 254, 266)       # Singing, Choir, Male/Female singing, Vocal music, Song
 _MUSIC_IDS = (137, 138, 216, 219, 239, 267, 270)  # Music, Instrument, Pop, Rock, Electronic, BGM, Soundtrack
@@ -57,7 +57,12 @@ class AudioSceneClassifier:
 
     def __init__(self, model_path=None, num_threads=2):
         if model_path is None:
-            model_path = os.path.join(cfgmod.APP_DIR, "models", "aux", "ced_tiny.int8.onnx")
+            model_path = os.path.join(cfgmod.APP_DIR, "models", "aux_models", "ced_tiny.int8.onnx")
+            if not os.path.isfile(model_path):
+                # 兼容极少数旧版压缩包解压产生的 _aux 目录
+                alt = os.path.join(cfgmod.APP_DIR, "models", "_aux", "ced_tiny.int8.onnx")
+                if os.path.isfile(alt):
+                    model_path = alt
         self.model_path = model_path
         self._sess = None
         self.available = False

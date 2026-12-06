@@ -104,6 +104,13 @@ class ControlPanel(QMainWindow):
 
     def on_message(self, msg):
         self.tab_dashboard.on_message(msg)
+        if msg.get("type") == "state" and msg.get("state") == "ready":
+            if "bgm_ready" in msg or "diar_ready" in msg:
+                self.tab_settings.refresh_aux_status(msg.get("bgm_ready"), msg.get("diar_ready"))
+                if (msg.get("bgm_ready") is False and self.cfg.get("bgm_detection", True)) or (
+                    msg.get("diar_ready") is False and self.cfg.get("diarization", True)
+                ):
+                    self.statusBar().showMessage("提示：BGM / 说话人分离模型未安装（models\\aux_models\\ 缺失），对应功能暂不可用。")
         if (msg.get("type") == "final" and self.isVisible()
                 and self.tabs.currentIndex() == 1
                 and not self.tab_history.ed_search.text().strip()):

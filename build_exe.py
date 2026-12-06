@@ -202,10 +202,10 @@ def package_edition(edition):
         if os.path.isfile(dict_db):
             zf.write(dict_db, f"{root_arc}/data/dict.db", compress_type=zipfile.ZIP_DEFLATED)
 
-        # 纯本地 (BGM) + CAM++ 说话人分离辅助 ONNX 模型（34 MiB）
-        aux_dir = os.path.join(ROOT, "models", "aux")
+        # 纯本地 (BGM) + CAM++ 说话人分离辅助 ONNX 模型（34 MiB，目录避开 Windows 保留名 aux）
+        aux_dir = os.path.join(ROOT, "models", "aux_models")
         if os.path.isdir(aux_dir):
-            _add_dir_to_zip(zf, aux_dir, f"{root_arc}/models/aux")
+            _add_dir_to_zip(zf, aux_dir, f"{root_arc}/models/aux_models")
 
         # 轻量模型 small-int8（Lite 与 Full 均内置，确保无独显轻薄本开箱即用）
         small_dir = os.path.join(ROOT, "models", "small-int8")

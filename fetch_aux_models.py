@@ -1,6 +1,6 @@
 """一键下载并校验辅助 ONNX 模型（纯本地，无需 PyTorch，总计 ~34 MiB）。
 
-包含两枚轻量 CPU 模型（放进 models/aux/）：
+包含两枚轻量 CPU 模型（放进 models/aux_models/，避开 Windows 保留设备名 aux）：
   1. campplus_voxceleb.onnx (28.2 MiB) — 3D-Speaker CAM++ 英文声纹，实时说话人分离 (S1/S2/...)
   2. ced_tiny.int8.onnx      (5.85 MiB) — CED-tiny INT8 AudioSet 527 类，(BGM) 音乐与强伴唱拦截
 
@@ -18,7 +18,7 @@ import urllib.request
 
 import config as cfgmod
 
-AUX_DIR = os.path.join(cfgmod.APP_DIR, "models", "aux")
+AUX_DIR = os.path.join(cfgmod.APP_DIR, "models", "aux_models")
 
 CAMP_URL = (
     "https://github.com/k2-fsa/sherpa-onnx/releases/download/"

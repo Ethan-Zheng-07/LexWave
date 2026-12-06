@@ -47,7 +47,7 @@ pip install -r requirements.txt
   ```
 - **一键配齐 `(BGM)` 音乐拦截 + 本地实时说话人分离（~34 MiB，推荐）**：
   ```powershell
-  python fetch_aux_models.py     # 自动下载并校验 CAM++ 与 CED-tiny 至 models\aux\（支持镜像回退）
+  python fetch_aux_models.py     # 自动下载并校验 CAM++ 与 CED-tiny 至 models\aux_models\（支持镜像回退）
   ```
 - **离线点词词库（可选，~11 MiB，基于 MIT 协议 ECDICT）**：
   ```powershell
