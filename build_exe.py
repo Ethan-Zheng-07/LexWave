@@ -240,9 +240,9 @@ def package_turbo_addon(chunk_mb=260):
     with zipfile.ZipFile(tmp_zip, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
         _add_dir_to_zip(zf, turbo_dir, "large-v3-turbo-int8")
 
-    # 清理旧分卷
+    # 清理旧分卷（仅删 .001/.002...，避免误删 .tmp）
     for fn in os.listdir(RELEASE_DIR):
-        if fn.startswith(base_name + "."):
+        if fn.startswith(base_name + ".") and fn.rsplit(".", 1)[-1].isdigit():
             try:
                 os.remove(os.path.join(RELEASE_DIR, fn))
             except OSError:
